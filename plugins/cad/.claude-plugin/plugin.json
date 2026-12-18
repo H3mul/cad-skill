@@ -1,0 +1,8 @@
+{
+  "name": "cad",
+  "version": "0.1.0",
+  "description": "build123d part registry (naming + versioning + frozen builds), compact trimesh review, and cue-driven mesh introspection.",
+  "author": { "name": "H3mul" },
+  "license": "MIT",
+  "keywords": ["build123d", "trimesh", "3d-printing", "cad"]
+}

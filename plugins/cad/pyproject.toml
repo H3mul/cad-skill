@@ -1,0 +1,18 @@
+[project]
+name = "cad-plugin"
+version = "0.1.0"
+description = "Runtime dependencies for the cad plugin (cadkit): build123d part registry + trimesh review/introspection."
+requires-python = ">=3.11,<3.15"    # build123d 0.14 range
+# Single source of truth for dependencies. scripts/cad installs from uv.lock (uv) or from this list (pip fallback).
+dependencies = [
+    "build123d>=0.14",   # CAD kernel: builders, STEP/STL export, tessellation
+    "trimesh>=5.2",      # mesh review/introspection (watertight, overhangs, rays, sections)
+    "numpy>=2",
+    "scipy",             # trimesh graph ops (face-adjacency components); also a build123d dependency
+    "rtree",             # trimesh spatial index: closest_point and ray queries
+    "shapely>=2",        # trimesh 2D section polygons (cad section)
+    "networkx",          # trimesh path/section topology
+]
+
+[tool.uv]
+package = false          # scripts, not an installable package: cadkit is used via PYTHONPATH

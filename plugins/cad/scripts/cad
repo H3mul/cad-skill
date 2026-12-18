@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# cad: single entry point for all CAD tooling.
+#   cad doctor [--hook]   report missing dependencies (no install); --hook = SessionStart JSON, silent when ok
+#   cad env               install dependencies: `uv sync --frozen` from uv.lock, else pip from pyproject.toml
+#   cad <subcommand> ...  run cadkit (refuses, naming what is missing, if dependencies are absent)
+# Dependencies are declared in ../pyproject.toml (+ ../uv.lock). MODS below must match it (tests/test_deps.py checks).
+# Env: CADKIT_VENV overrides the venv path (default $CLAUDE_PLUGIN_DATA/venv, else ~/.cache/cadkit/venv).
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(dirname "$HERE")"
+VENV="${CADKIT_VENV:-${CLAUDE_PLUGIN_DATA:-$HOME/.cache/cadkit}/venv}"
+PY="$VENV/bin/python"
+MODS=(build123d trimesh numpy scipy rtree shapely networkx)
+
+missing() {   # prints the import names that are not installed in the venv
+  if [ ! -x "$PY" ]; then printf '%s\n' "${MODS[@]}"; return; fi
+  "$PY" - "${MODS[@]}" <<'E'
+import importlib.util, sys
+for m in sys.argv[1:]:
+    if importlib.util.find_spec(m) is None:
+        print(m)
+E
+}
+
+advice() {    # $1 = space-separated missing list
+  echo "cad: MISSING DEPENDENCIES: $1"
+  echo "  Tell the user these are missing, then install them with: bash $HERE/cad env"
+  echo "  (uv sync from uv.lock if uv is installed, otherwise pip; venv: $VENV)"
+}
+
+case "${1:-}" in
+  doctor)
+    miss="$(missing | tr '\n' ' ')"; miss="${miss% }"
+    if [ "${2:-}" = "--hook" ]; then
+      [ -z "$miss" ] && exit 0
+      msg="cad plugin: missing dependencies: $miss. Run: bash $HERE/cad env"
+      printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s Tell the user, then run it before any cad command."}}\n' "$msg" "$msg"
+      exit 0
+    fi
+    if [ -z "$miss" ]; then echo "cad deps ok ($PY)"; exit 0; else advice "$miss"; exit 1; fi ;;
+  env)
+    if command -v uv >/dev/null 2>&1; then
+      UV_PROJECT_ENVIRONMENT="$VENV" uv sync --project "$ROOT" --frozen --no-dev
+    else
+      echo "cad env: uv not found, falling back to pip (unlocked versions)" >&2
+      [ -x "$PY" ] || python3 -m venv "$VENV"
+      mapfile -t deps < <(python3 -c "import tomllib;print('\n'.join(tomllib.load(open('$ROOT/pyproject.toml','rb'))['project']['dependencies']))")
+      "$PY" -m pip install -q "${deps[@]}"
+    fi
+    miss="$(missing | tr '\n' ' ')"; miss="${miss% }"
+    if [ -z "$miss" ]; then echo "cad env ok: $PY"; exit 0; else advice "$miss" >&2; exit 1; fi ;;
+esac
+miss="$(missing | tr '\n' ' ')"; miss="${miss% }"
+[ -z "$miss" ] || { advice "$miss" >&2; exit 1; }
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PY" -m cadkit "$@"

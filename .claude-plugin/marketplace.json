@@ -1,0 +1,16 @@
+{
+  "name": "cad-skill",
+  "owner": { "name": "H3mul" },
+  "metadata": {
+    "description": "build123d CAD workflow: part naming/versioning, in-memory trimesh review, and cue-driven introspection."
+  },
+  "plugins": [
+    {
+      "name": "cad",
+      "source": "./plugins/cad",
+      "description": "build123d part registry (naming + versioning + frozen builds), compact trimesh review, and user-directed mesh introspection.",
+      "version": "0.1.0",
+      "keywords": ["build123d", "trimesh", "3d-printing", "cad"]
+    }
+  ]
+}
